@@ -68,3 +68,9 @@ clock_forward 3s
 
 handle hortbot foobar/1 random/2 access=subscriber :!roll
 no_send
+
+handle hortbot foobar/1 foobar/1 :!set roll default 100
+send hortbot #foobar [HB] Default roll size set to 100.
+
+handle hortbot foobar/1 foobar/1 chatter-display=FooBar :!roll
+send hortbot #foobar [HB] FooBar rolled: 96

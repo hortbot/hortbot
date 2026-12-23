@@ -62,6 +62,8 @@ func cmdRandom(ctx context.Context, s *session, cmd string, args string) error {
 		if err != nil {
 			maxValue = int(s.Channel.RollDefault)
 		}
+	} else {
+		maxValue = int(s.Channel.RollDefault)
 	}
 
 	if maxValue <= 0 {
