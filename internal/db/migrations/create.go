@@ -35,8 +35,8 @@ func mainErr() error {
 	now := time.Now().Format("20060102150405")
 	name := os.Args[1]
 
-	upPath := filepath.Join(migrationsPath, now+"_"+name+"_up.sql")
-	downPath := filepath.Join(migrationsPath, now+"_"+name+"_down.sql")
+	upPath := filepath.Join(migrationsPath, now+"_"+name+".up.sql")
+	downPath := filepath.Join(migrationsPath, now+"_"+name+".down.sql")
 
 	upFile, err := os.Create(upPath)
 	if err != nil {
