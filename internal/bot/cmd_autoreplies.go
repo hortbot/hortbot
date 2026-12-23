@@ -260,7 +260,7 @@ func (s *session) patternToTrigger(pattern string) (string, error) {
 		}
 	} else {
 		wildcardStart := strings.HasPrefix(pattern, "*")
-		wildcardEnd := strings.HasPrefix(pattern, "*")
+		wildcardEnd := strings.HasSuffix(pattern, "*")
 
 		pattern = strings.Trim(pattern, "*")
 

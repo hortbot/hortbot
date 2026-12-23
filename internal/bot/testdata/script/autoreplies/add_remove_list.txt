@@ -75,3 +75,12 @@ send hortbot #foobar [HB] Autoreplies: 1: .*(a|b)[0-9]\d\s+ -> Wow cool. ; 2: ^.
 
 handle hortbot foobar/1 foobar/1 :!autoreply add *foo* (_
 send hortbot #foobar [HB] Autoreply #3 added. Warning: response contains stray (_ or _) separators and may not be processed correctly.
+
+handle hortbot foobar/1 foobar/1 :!autoreply add *leading lead
+send hortbot #foobar [HB] Autoreply #4 added.
+
+handle hortbot foobar/1 foobar/1 :!autoreply add trailing* trail
+send hortbot #foobar [HB] Autoreply #5 added.
+
+handle hortbot foobar/1 foobar/1 :!autoreply list
+send hortbot #foobar [HB] Autoreplies: 1: .*(a|b)[0-9]\d\s+ -> Wow cool. ; 2: ^.*hey.*chat.*peeps.*$ -> hey ; 3: ^.*foo.*$ -> (_ ; 4: ^.*leading$ -> lead ; 5: ^trailing.*$ -> trail
