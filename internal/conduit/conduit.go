@@ -151,6 +151,14 @@ func (s *Service) setConduitShardSession(ctx context.Context, shard int, session
 }
 
 func (s *Service) runWebsocket(ctx context.Context, url string, shard int, onWelcome func()) error {
+	if onWelcome != nil {
+		origOnWelcome := onWelcome
+		onWelcome = func() {
+			origOnWelcome()
+			onWelcome = nil
+		}
+	}
+
 	for ctx.Err() == nil {
 		if err := s.runOneWebsocket(ctx, url, shard, onWelcome); err != nil {
 			if errors.Is(err, errWebsocketClosedForReconnect) {
@@ -161,7 +169,6 @@ func (s *Service) runWebsocket(ctx context.Context, url string, shard int, onWel
 			// Reset the URL; the reconnect URL is not going to work.
 			url = initialWebsocketURL
 		}
-		onWelcome = nil
 		metricDisconnects.Inc()
 
 		if ctx.Err() != nil {
@@ -254,9 +261,13 @@ func (s *Service) runOneWebsocket(ctx context.Context, url string, shard int, on
 			}
 		case *eventsub.SessionReconnectPayload:
 			metricReconnects.Inc()
+			reconnectURL := initialWebsocketURL
+			if payload.Session.ReconnectURL != nil && *payload.Session.ReconnectURL != "" {
+				reconnectURL = *payload.Session.ReconnectURL
+			}
 			reconnecting = true
 			s.g.Go(func(ctx context.Context) error {
-				return s.runWebsocket(ctx, *payload.Session.ReconnectURL, shard, cancel)
+				return s.runWebsocket(ctx, reconnectURL, shard, cancel)
 			})
 		case *eventsub.NotificationPayload:
 			if err := s.handleNotification(ctx, raw, &msg); err != nil {
