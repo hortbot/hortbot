@@ -60,7 +60,9 @@ func (h *HTTP) UntrustedClient(ctx context.Context) *http.Client {
 
 		transport := http.DefaultTransport.(*http.Transport).Clone()
 		transport.Proxy = func(r *http.Request) (*url.URL, error) {
-			// Hack to pre-filter the address before handing it to the proxy.
+			// Pre-filter all locally resolved addresses before handing the request to the proxy.
+			// Note: HTTP/HTTPS/socks5h proxies resolve hostnames themselves, so full DNS-rebinding
+			// protection requires the egress proxy to enforce IP filtering at dial time.
 
 			// Similar to canonicalAddr in net/http.
 			host := r.URL.Hostname()
@@ -80,15 +82,28 @@ func (h *HTTP) UntrustedClient(ctx context.Context) *http.Client {
 				}
 			}
 
-			addr := net.JoinHostPort(host, port)
-
-			tcpAddr, err := net.ResolveTCPAddr("tcp", addr)
+			portNum, err := net.DefaultResolver.LookupPort(r.Context(), "tcp", port)
 			if err != nil {
-				return nil, fmt.Errorf("resolving TCP address: %w", err)
+				return nil, fmt.Errorf("resolving TCP port: %w", err)
 			}
 
-			if err := filtertransport.DefaultFilter(*tcpAddr); err != nil {
-				return nil, fmt.Errorf("filtered address: %w", err)
+			ips, err := net.DefaultResolver.LookupIPAddr(r.Context(), host)
+			if err != nil {
+				return nil, fmt.Errorf("resolving IP address: %w", err)
+			}
+			if len(ips) == 0 {
+				return nil, fmt.Errorf("no IP addresses found for %s", host)
+			}
+
+			for _, ip := range ips {
+				tcpAddr := net.TCPAddr{
+					IP:   ip.IP,
+					Port: portNum,
+					Zone: ip.Zone,
+				}
+				if err := filtertransport.DefaultFilter(tcpAddr); err != nil {
+					return nil, fmt.Errorf("filtered address: %w", err)
+				}
 			}
 
 			return u, nil
