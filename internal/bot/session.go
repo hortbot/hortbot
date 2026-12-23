@@ -18,6 +18,7 @@ import (
 	"github.com/hortbot/hortbot/internal/pkg/apiclient/twitch"
 	"github.com/hortbot/hortbot/internal/pkg/apiclient/twitch/idstr"
 	"github.com/hortbot/hortbot/internal/pkg/findlinks"
+	"github.com/hortbot/hortbot/internal/pkg/stringsx"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/zikaeroh/ctxlog"
@@ -126,11 +127,7 @@ func (s *session) formatResponse(response string) (message string, announce bool
 
 	builder.WriteString(response)
 
-	response = builder.String()
-
-	if len(response) > maxResponseLen {
-		return response[:maxResponseLen], announce
-	}
+	response = stringsx.TruncateRunes(builder.String(), maxResponseLen)
 
 	return response, announce
 }

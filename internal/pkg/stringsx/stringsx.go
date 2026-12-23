@@ -31,3 +31,21 @@ func SplitByte(s string, sep byte) (string, string) {
 	}
 	return s[:i], s[i+1:]
 }
+
+// TruncateRunes truncates s to at most maxRunes Unicode code points.
+func TruncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	if len(s) <= maxRunes {
+		return s
+	}
+	count := 0
+	for i := range s {
+		if count == maxRunes {
+			return s[:i]
+		}
+		count++
+	}
+	return s
+}

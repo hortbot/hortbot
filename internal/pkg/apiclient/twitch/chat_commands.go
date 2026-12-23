@@ -7,6 +7,7 @@ import (
 
 	"github.com/hortbot/hortbot/internal/pkg/apiclient"
 	"github.com/hortbot/hortbot/internal/pkg/apiclient/twitch/idstr"
+	"github.com/hortbot/hortbot/internal/pkg/stringsx"
 	"golang.org/x/oauth2"
 )
 
@@ -253,9 +254,7 @@ func (t *Twitch) SendChatMessage(ctx context.Context, broadcasterID int64, sende
 		return nil, apiclient.NewStatusError("twitch", http.StatusBadRequest)
 	}
 
-	if len(message) > 500 {
-		message = message[:500]
-	}
+	message = stringsx.TruncateRunes(message, 500)
 
 	if senderToken == nil || senderToken.AccessToken == "" {
 		return nil, apiclient.NewStatusError("twitch", http.StatusUnauthorized)
