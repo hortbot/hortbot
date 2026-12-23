@@ -19,3 +19,15 @@ send_any
 
 handle hortbot foobar/1 foobar/1 :!test
 send hortbot #foobar [HB] "(_PARAMETER__)"
+
+handle hortbot foobar/1 foobar/1 :!command add empty (__)
+send_any
+
+handle hortbot foobar/1 foobar/1 :!empty
+send hortbot #foobar [HB] (__)
+
+handle hortbot foobar/1 foobar/1 :!command add nestedempty (_(_PARAMETER_)_)
+send_any
+
+handle hortbot foobar/1 foobar/1 :!nestedempty
+send hortbot #foobar [HB] (__)

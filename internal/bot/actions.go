@@ -140,7 +140,7 @@ func findAction(action string) actionTopFunc {
 
 func (s *session) doAction(ctx context.Context, action string) (string, error) {
 	if action == "" {
-		panic("doAction with an empty action")
+		return "(__)", nil
 	}
 
 	if testing.Testing() && testingAction != nil {

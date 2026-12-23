@@ -91,6 +91,19 @@ func (b *Bot) runRepeat(ctx context.Context, runner repeatRunner) (readd bool, e
 	defer setMetricRepeatGauges(ctx, b.rep)
 
 	ctx = runner.withLog(ctx)
+	defer func() {
+		if r := recover(); r != nil {
+			if b.passthroughPanics {
+				panic(r)
+			}
+			ctxlog.Error(ctx, "panic during repeat",
+				zap.Any("value", r),
+				zap.Stack("stack"),
+			)
+			metricHandlePanic.Inc()
+			err = errPanicked
+		}
+	}()
 	start := time.Now()
 
 	err = dbx.Transact(ctx, b.db,
