@@ -23,9 +23,9 @@ const _AccessLevel_name = "UnknownEveryoneSubscriberVIPModeratorBroadcasterAdmin
 var _AccessLevel_index = [...]uint8{0, 7, 15, 25, 28, 37, 48, 53, 63}
 
 func (i AccessLevel) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_AccessLevel_index)-1 {
+	if i < 0 || i > 7 {
 		return "AccessLevel(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _AccessLevel_name[_AccessLevel_index[idx]:_AccessLevel_index[idx+1]]
 }
