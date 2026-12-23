@@ -97,9 +97,17 @@ func runMessageWorker(
 			continue
 		}
 
-		botLoginMap, err := getBotLoginMap(workCtx)
+		var botLoginMap map[int64]string
+		err = retryQueueOperation(workCtx, "load bot login map", func() error {
+			var err error
+			botLoginMap, err = getBotLoginMap(workCtx)
+			if err != nil {
+				return fmt.Errorf("load bot login map: %w", err)
+			}
+			return nil
+		})
 		if err != nil {
-			return err
+			return fmt.Errorf("load bot login map: %w", err)
 		}
 		message := eventsubtobot.ToMessage(botLoginMap, &raw)
 		if err := b.HandleQueued(workCtx, message, lease.EnqueuedAt); err != nil {
