@@ -3,6 +3,7 @@ package web
 import (
 	"cmp"
 	"context"
+	"crypto/subtle"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -53,7 +54,7 @@ func (a *App) adminAuth(next http.Handler) http.Handler {
 		}
 
 		expected := a.AdminAuth[user]
-		if expected == "" || pass != expected {
+		if expected == "" || subtle.ConstantTimeCompare([]byte(pass), []byte(expected)) != 1 {
 			a.notAuthorized(w, r, true)
 			return
 		}
