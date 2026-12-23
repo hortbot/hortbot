@@ -310,6 +310,18 @@ func (f *fakeTwitch) oauth2Token(req *http.Request) (*http.Response, error) {
 			})
 		case "decodeerror":
 			return httpmock.NewStringResponse(400, "}"), nil
+		case "servererror":
+			return httpmock.NewJsonResponse(503, map[string]any{
+				"error":   "Service Unavailable",
+				"status":  503,
+				"message": "temporary error",
+			})
+		case "ratelimit":
+			return httpmock.NewJsonResponse(429, map[string]any{
+				"error":   "Too Many Requests",
+				"status":  429,
+				"message": "rate limited",
+			})
 		default:
 			f.fatalf("unknown refresh token: %s", refreshToken)
 			return f.dumpAndFail(req, dumped)

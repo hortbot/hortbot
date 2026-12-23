@@ -2,9 +2,11 @@ package twitch_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/hortbot/hortbot/internal/pkg/apiclient"
 	"github.com/hortbot/hortbot/internal/pkg/apiclient/twitch"
 	"golang.org/x/oauth2"
 	"gotest.tools/v3/assert"
@@ -53,6 +55,40 @@ func TestDeadToken(t *testing.T) {
 		tok := invalidRefreshTokFor(ctx, t, tw, ft, id, "decodeerror")
 		_, err := tw.ModifyChannel(ctx, id, tok, new("some new title"), nil)
 		assert.Error(t, err, "twitch: jsontext: invalid character '}' at start of value")
+	})
+
+	t.Run("Server error is not dead token", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := testContext(t)
+		defer cancel()
+
+		ft, tw := createTester(t)
+
+		const id = 1
+		tok := invalidRefreshTokFor(ctx, t, tw, ft, id, "servererror")
+		_, err := tw.ModifyChannel(ctx, id, tok, new("some new title"), nil)
+		assert.Assert(t, !errors.Is(err, twitch.ErrDeadToken))
+		ae, ok := apiclient.AsError(err)
+		assert.Assert(t, ok)
+		assert.Equal(t, ae.StatusCode, 503)
+	})
+
+	t.Run("Rate limit is not dead token", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := testContext(t)
+		defer cancel()
+
+		ft, tw := createTester(t)
+
+		const id = 1
+		tok := invalidRefreshTokFor(ctx, t, tw, ft, id, "ratelimit")
+		_, err := tw.ModifyChannel(ctx, id, tok, new("some new title"), nil)
+		assert.Assert(t, !errors.Is(err, twitch.ErrDeadToken))
+		ae, ok := apiclient.AsError(err)
+		assert.Assert(t, ok)
+		assert.Equal(t, ae.StatusCode, 429)
 	})
 }
 

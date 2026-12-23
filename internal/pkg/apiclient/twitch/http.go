@@ -28,6 +28,10 @@ func (h *httpClient) finishRequest(ctx context.Context, req *requests.Builder) (
 	tok, err := h.ts.Token()
 	if err != nil {
 		if oauthErr, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
+			if oauthErr.Response != nil && (oauthErr.Response.StatusCode >= http.StatusInternalServerError || oauthErr.Response.StatusCode == http.StatusTooManyRequests) {
+				return nil, apiclient.NewStatusError("twitch", oauthErr.Response.StatusCode)
+			}
+
 			var body struct {
 				Error   string `json:"error"`
 				Status  int    `json:"status"`
