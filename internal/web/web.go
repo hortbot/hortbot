@@ -72,6 +72,9 @@ func (a *App) Run(ctx context.Context) error {
 	}
 
 	a.store = sessions.NewCookieStore(a.SessionKey)
+	a.store.Options.Secure = !a.Debug
+	a.store.Options.HttpOnly = true
+	a.store.Options.SameSite = http.SameSiteLaxMode
 
 	r := chi.NewRouter()
 
@@ -236,6 +239,11 @@ func (a *App) authTwitch(w http.ResponseWriter, r *http.Request, bot bool) {
 		return
 	}
 
+	if !isSafeRedirect(query.Redirect) {
+		a.httpError(w, r, http.StatusBadRequest)
+		return
+	}
+
 	stateVal.Redirect = query.Redirect
 
 	if err := a.State.SetAuthState(ctx, a.Queries, state, stateVal, authTimeout); err != nil {
@@ -285,6 +293,11 @@ func (a *App) authTwitchCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if normalizeHost(stateVal.Host) != normalizeHost(r.Host) {
+		if !a.isAllowedHost(stateVal.Host) {
+			a.httpError(w, r, http.StatusBadRequest)
+			return
+		}
+
 		// This came to the wrong host. Put the state back and redirect.
 		if err := a.State.SetAuthState(ctx, a.Queries, state, &stateVal, authTimeout); err != nil {
 			ctxlog.Error(ctx, "error setting auth state", zap.Error(err))
@@ -345,7 +358,7 @@ func (a *App) authTwitchCallback(w http.ResponseWriter, r *http.Request) {
 		ctxlog.Error(ctx, "error notifying eventsub updates", zap.Error(err))
 	}
 
-	if stateVal.Redirect != "" {
+	if stateVal.Redirect != "" && isSafeRedirect(stateVal.Redirect) {
 		http.Redirect(w, r, stateVal.Redirect, http.StatusSeeOther)
 		return
 	}

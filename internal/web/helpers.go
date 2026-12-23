@@ -1,7 +1,10 @@
 package web
 
 import (
+	"net"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/hortbot/hortbot/internal/web/templates"
 	"golang.org/x/net/publicsuffix"
@@ -59,4 +62,45 @@ func normalizeHost(host string) string {
 	}
 
 	return host
+}
+
+func (a *App) isAllowedHost(host string) bool {
+	if host == "" {
+		return false
+	}
+
+	u, err := url.Parse("https://" + host)
+	if err != nil || u.Host != host || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+
+	hostname := host
+	if addrHost, _, err := net.SplitHostPort(host); err == nil {
+		hostname = addrHost
+	}
+
+	if a.Debug && (hostname == "localhost" || hostname == "127.0.0.1" || hostname == "::1") {
+		return true
+	}
+
+	if a.BrandMap == nil {
+		return false
+	}
+
+	_, ok := a.BrandMap[normalizeHost(hostname)]
+	return ok
+}
+
+func isSafeRedirect(target string) bool {
+	if target == "" {
+		return true
+	}
+	if !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") || strings.HasPrefix(target, `/\`) {
+		return false
+	}
+	u, err := url.Parse(target)
+	if err != nil {
+		return false
+	}
+	return u.Scheme == "" && u.Host == ""
 }
