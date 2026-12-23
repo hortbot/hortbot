@@ -57,9 +57,9 @@ SELECT * FROM quotes
 WHERE channel_id = sqlc.arg(channel_id)
 ORDER BY num;
 
--- name: CompactQuotes :execrows
+-- name: StageCompactQuotes :execrows
 UPDATE quotes q
-SET num = compacted.new_num
+SET num = -compacted.new_num
 FROM (
     SELECT q2.id,
            q2.num,
@@ -70,3 +70,9 @@ FROM (
 ) compacted
 WHERE compacted.id = q.id
   AND compacted.num != compacted.new_num;
+
+-- name: FinalizeCompactQuotes :execrows
+UPDATE quotes
+SET num = -num
+WHERE channel_id = sqlc.arg(channel_id)
+  AND num < 0;

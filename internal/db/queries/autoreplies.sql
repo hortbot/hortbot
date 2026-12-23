@@ -65,9 +65,9 @@ ORDER BY num;
 -- name: UpdateAutoreplyCount :exec
 UPDATE autoreplies SET count = sqlc.arg(count) WHERE id = sqlc.arg(id);
 
--- name: CompactAutoreplies :execrows
+-- name: StageCompactAutoreplies :execrows
 UPDATE autoreplies a
-SET num = compacted.new_num
+SET num = -compacted.new_num
 FROM (
     SELECT a2.id,
            a2.num,
@@ -78,3 +78,9 @@ FROM (
 ) compacted
 WHERE compacted.id = a.id
   AND compacted.num != compacted.new_num;
+
+-- name: FinalizeCompactAutoreplies :execrows
+UPDATE autoreplies
+SET num = -num
+WHERE channel_id = sqlc.arg(channel_id)
+  AND num < 0;

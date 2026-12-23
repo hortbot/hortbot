@@ -11,34 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const compactAutoreplies = `-- name: CompactAutoreplies :execrows
-UPDATE autoreplies a
-SET num = compacted.new_num
-FROM (
-    SELECT a2.id,
-           a2.num,
-           (ROW_NUMBER() OVER (ORDER BY a2.num)) + $1::integer - 1 AS new_num
-    FROM autoreplies a2
-    WHERE a2.channel_id = $2
-      AND a2.num >= $1
-) compacted
-WHERE compacted.id = a.id
-  AND compacted.num != compacted.new_num
-`
-
-type CompactAutorepliesParams struct {
-	StartNum  int32 `json:"start_num"`
-	ChannelID int64 `json:"channel_id"`
-}
-
-func (q *Queries) CompactAutoreplies(ctx context.Context, arg CompactAutorepliesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, compactAutoreplies, arg.StartNum, arg.ChannelID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteAutoreply = `-- name: DeleteAutoreply :exec
 DELETE FROM autoreplies WHERE id = $1
 `
@@ -46,6 +18,21 @@ DELETE FROM autoreplies WHERE id = $1
 func (q *Queries) DeleteAutoreply(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, deleteAutoreply, id)
 	return err
+}
+
+const finalizeCompactAutoreplies = `-- name: FinalizeCompactAutoreplies :execrows
+UPDATE autoreplies
+SET num = -num
+WHERE channel_id = $1
+  AND num < 0
+`
+
+func (q *Queries) FinalizeCompactAutoreplies(ctx context.Context, channelID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, finalizeCompactAutoreplies, channelID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getAutoreplyForUpdate = `-- name: GetAutoreplyForUpdate :one
@@ -215,6 +202,34 @@ func (q *Queries) ListAutoreplyMatchers(ctx context.Context, channelID int64) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const stageCompactAutoreplies = `-- name: StageCompactAutoreplies :execrows
+UPDATE autoreplies a
+SET num = -compacted.new_num
+FROM (
+    SELECT a2.id,
+           a2.num,
+           (ROW_NUMBER() OVER (ORDER BY a2.num)) + $1::integer - 1 AS new_num
+    FROM autoreplies a2
+    WHERE a2.channel_id = $2
+      AND a2.num >= $1
+) compacted
+WHERE compacted.id = a.id
+  AND compacted.num != compacted.new_num
+`
+
+type StageCompactAutorepliesParams struct {
+	StartNum  int32 `json:"start_num"`
+	ChannelID int64 `json:"channel_id"`
+}
+
+func (q *Queries) StageCompactAutoreplies(ctx context.Context, arg StageCompactAutorepliesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, stageCompactAutoreplies, arg.StartNum, arg.ChannelID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateAutoreplyCount = `-- name: UpdateAutoreplyCount :exec

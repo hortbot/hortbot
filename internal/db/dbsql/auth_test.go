@@ -119,8 +119,10 @@ func TestQueryUpdatedAtPolicy(t *testing.T) {
 		"variables":          true,
 	}
 	doNotTouch := map[string]bool{
-		"CompactAutoreplies":              true,
-		"CompactQuotes":                   true,
+		"FinalizeCompactAutoreplies":      true,
+		"FinalizeCompactQuotes":           true,
+		"StageCompactAutoreplies":         true,
+		"StageCompactQuotes":              true,
 		"UpdateAutoreplyCount":            true,
 		"UpdateChannelActivity":           true,
 		"UpdateCommandInfoCount":          true,

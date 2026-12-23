@@ -248,3 +248,37 @@ func (q *Queries) DeleteChannelCascade(ctx context.Context, id int64) error {
 	}
 	return nil
 }
+
+type CompactQuotesParams = StageCompactQuotesParams
+
+func (q *Queries) CompactQuotes(ctx context.Context, arg CompactQuotesParams) (int64, error) {
+	staged, err := q.StageCompactQuotes(ctx, arg)
+	if err != nil {
+		return 0, fmt.Errorf("staging quote compaction: %w", err)
+	}
+	if staged == 0 {
+		return 0, nil
+	}
+	affected, err := q.FinalizeCompactQuotes(ctx, arg.ChannelID)
+	if err != nil {
+		return 0, fmt.Errorf("finalizing quote compaction: %w", err)
+	}
+	return affected, nil
+}
+
+type CompactAutorepliesParams = StageCompactAutorepliesParams
+
+func (q *Queries) CompactAutoreplies(ctx context.Context, arg CompactAutorepliesParams) (int64, error) {
+	staged, err := q.StageCompactAutoreplies(ctx, arg)
+	if err != nil {
+		return 0, fmt.Errorf("staging autoreply compaction: %w", err)
+	}
+	if staged == 0 {
+		return 0, nil
+	}
+	affected, err := q.FinalizeCompactAutoreplies(ctx, arg.ChannelID)
+	if err != nil {
+		return 0, fmt.Errorf("finalizing autoreply compaction: %w", err)
+	}
+	return affected, nil
+}

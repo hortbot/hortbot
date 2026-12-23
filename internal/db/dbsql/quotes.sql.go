@@ -9,34 +9,6 @@ import (
 	"context"
 )
 
-const compactQuotes = `-- name: CompactQuotes :execrows
-UPDATE quotes q
-SET num = compacted.new_num
-FROM (
-    SELECT q2.id,
-           q2.num,
-           (ROW_NUMBER() OVER (ORDER BY q2.num)) + $1::integer - 1 AS new_num
-    FROM quotes q2
-    WHERE q2.channel_id = $2
-      AND q2.num >= $1
-) compacted
-WHERE compacted.id = q.id
-  AND compacted.num != compacted.new_num
-`
-
-type CompactQuotesParams struct {
-	StartNum  int32 `json:"start_num"`
-	ChannelID int64 `json:"channel_id"`
-}
-
-func (q *Queries) CompactQuotes(ctx context.Context, arg CompactQuotesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, compactQuotes, arg.StartNum, arg.ChannelID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteQuote = `-- name: DeleteQuote :exec
 DELETE FROM quotes WHERE id = $1
 `
@@ -44,6 +16,21 @@ DELETE FROM quotes WHERE id = $1
 func (q *Queries) DeleteQuote(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, deleteQuote, id)
 	return err
+}
+
+const finalizeCompactQuotes = `-- name: FinalizeCompactQuotes :execrows
+UPDATE quotes
+SET num = -num
+WHERE channel_id = $1
+  AND num < 0
+`
+
+func (q *Queries) FinalizeCompactQuotes(ctx context.Context, channelID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, finalizeCompactQuotes, channelID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getMaxQuoteNumber = `-- name: GetMaxQuoteNumber :one
@@ -273,6 +260,34 @@ func (q *Queries) SearchQuoteNumbers(ctx context.Context, arg SearchQuoteNumbers
 		return nil, err
 	}
 	return items, nil
+}
+
+const stageCompactQuotes = `-- name: StageCompactQuotes :execrows
+UPDATE quotes q
+SET num = -compacted.new_num
+FROM (
+    SELECT q2.id,
+           q2.num,
+           (ROW_NUMBER() OVER (ORDER BY q2.num)) + $1::integer - 1 AS new_num
+    FROM quotes q2
+    WHERE q2.channel_id = $2
+      AND q2.num >= $1
+) compacted
+WHERE compacted.id = q.id
+  AND compacted.num != compacted.new_num
+`
+
+type StageCompactQuotesParams struct {
+	StartNum  int32 `json:"start_num"`
+	ChannelID int64 `json:"channel_id"`
+}
+
+func (q *Queries) StageCompactQuotes(ctx context.Context, arg StageCompactQuotesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, stageCompactQuotes, arg.StartNum, arg.ChannelID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateQuote = `-- name: UpdateQuote :exec
