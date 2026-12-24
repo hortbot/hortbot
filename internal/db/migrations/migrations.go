@@ -13,15 +13,12 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5" // golang-migrate pgx support
 	"github.com/golang-migrate/migrate/v4/source/iofs"
-	"github.com/hortbot/hortbot/internal/pkg/must"
 	"github.com/peterldowns/pgtestdb"
 	"github.com/peterldowns/pgtestdb/migrators/common"
 )
 
 //go:embed static
 var static embed.FS
-
-var sourceDriver = must.Must(iofs.New(static, "static"))
 
 // Up brings the database up to date to the latest migration.
 func Up(connStr string, logger LoggerFunc) error {
@@ -66,6 +63,11 @@ func newMigrate(connStr string, logger LoggerFunc) (*migrate.Migrate, error) {
 		return nil, fmt.Errorf("no scheme: parsing connection string: %w", err)
 	}
 	u.Scheme = "pgx5"
+
+	sourceDriver, err := iofs.New(static, "static")
+	if err != nil {
+		return nil, fmt.Errorf("creating migration source driver: %w", err)
+	}
 
 	m, err := migrate.NewWithSourceInstance("iofs", sourceDriver, u.String())
 	if err != nil {
