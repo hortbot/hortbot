@@ -295,8 +295,8 @@ func (st *scriptTester) join(t testing.TB, _, args string, lineNum int) {
 	assert.NilError(t, err, "line %d", lineNum)
 	assert.Equal(t, n, 4)
 
-	st.idToName[int64(botID)] = botName
-	st.idToName[int64(userID)] = userName
+	st.setIDToName(int64(botID), botName)
+	st.setIDToName(int64(userID), userName)
 
 	expiry, err := time.Parse(time.RFC3339, "2050-10-01T03:11:00Z")
 	assert.NilError(t, err, "line %d", lineNum)

@@ -30,20 +30,18 @@ func (st *scriptTester) lastFMRecentTracks(t testing.TB, _, args string, lineNum
 	err := json.Unmarshal([]byte(args), &v)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.lastFM.RecentTracksFunc = func(_ context.Context, user string, n int) ([]lastfm.Track, error) {
-			if user == "error" {
-				return nil, apiclient.NewStatusError("lastfm", 500)
-			}
-
-			x := v[user]
-
-			if len(x) > n {
-				x = x[:n]
-			}
-
-			return x, nil
+	setMockFunc(st, &st.lastFM.RecentTracksFunc, func(_ context.Context, user string, n int) ([]lastfm.Track, error) {
+		if user == "error" {
+			return nil, apiclient.NewStatusError("lastfm", 500)
 		}
+
+		x := v[user]
+
+		if len(x) > n {
+			x = x[:n]
+		}
+
+		return x, nil
 	})
 }
 
@@ -60,10 +58,8 @@ func (st *scriptTester) youtubeVideoTitles(t testing.TB, _, args string, lineNum
 	err := json.Unmarshal([]byte(args), &v)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.youtube.VideoTitleFunc = func(_ context.Context, u *url.URL) string {
-			return v[u.String()]
-		}
+	setMockFunc(st, &st.youtube.VideoTitleFunc, func(_ context.Context, u *url.URL) string {
+		return v[u.String()]
 	})
 }
 
@@ -80,14 +76,12 @@ func (st *scriptTester) xkcdComics(t testing.TB, _, args string, lineNum int) {
 	err := json.Unmarshal([]byte(args), &v)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.xkcd.GetComicFunc = func(_ context.Context, id int) (*xkcd.Comic, error) {
-			c, ok := v[strconv.Itoa(id)]
-			if !ok {
-				return nil, apiclient.NewStatusError("xkcd", 404)
-			}
-			return c, nil
+	setMockFunc(st, &st.xkcd.GetComicFunc, func(_ context.Context, id int) (*xkcd.Comic, error) {
+		c, ok := v[strconv.Itoa(id)]
+		if !ok {
+			return nil, apiclient.NewStatusError("xkcd", 404)
 		}
+		return c, nil
 	})
 }
 
@@ -104,18 +98,16 @@ func (st *scriptTester) extraLifeAmounts(t testing.TB, _, args string, lineNum i
 	err := json.Unmarshal([]byte(args), &v)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.extraLife.GetDonationAmountFunc = func(_ context.Context, id int) (float64, error) {
-			if id == 500500 {
-				return 0, apiclient.NewStatusError("extralife", 500)
-			}
-
-			a, ok := v[strconv.Itoa(id)]
-			if !ok {
-				return 0, apiclient.NewStatusError("extralife", 404)
-			}
-			return a, nil
+	setMockFunc(st, &st.extraLife.GetDonationAmountFunc, func(_ context.Context, id int) (float64, error) {
+		if id == 500500 {
+			return 0, apiclient.NewStatusError("extralife", 500)
 		}
+
+		a, ok := v[strconv.Itoa(id)]
+		if !ok {
+			return 0, apiclient.NewStatusError("extralife", 404)
+		}
+		return a, nil
 	})
 }
 
@@ -155,12 +147,10 @@ func (st *scriptTester) steamGetPlayerSummary(t testing.TB, _, args string, line
 	err := json.Unmarshal([]byte(args), &call)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.steam.GetPlayerSummaryFunc = func(_ context.Context, id string) (*steam.Summary, error) {
-			assert.Equal(t, id, call.ID, "line %d", lineNum)
+	setMockFunc(st, &st.steam.GetPlayerSummaryFunc, func(_ context.Context, id string) (*steam.Summary, error) {
+		assert.Equal(t, id, call.ID, "line %d", lineNum)
 
-			return call.Summary, steamErr(t, lineNum, call.Err)
-		}
+		return call.Summary, steamErr(t, lineNum, call.Err)
 	})
 }
 
@@ -175,12 +165,10 @@ func (st *scriptTester) steamGetOwnedGames(t testing.TB, _, args string, lineNum
 	err := json.Unmarshal([]byte(args), &call)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.steam.GetOwnedGamesFunc = func(_ context.Context, id string) ([]*steam.Game, error) {
-			assert.Equal(t, id, call.ID, "line %d", lineNum)
+	setMockFunc(st, &st.steam.GetOwnedGamesFunc, func(_ context.Context, id string) ([]*steam.Game, error) {
+		assert.Equal(t, id, call.ID, "line %d", lineNum)
 
-			return call.Games, steamErr(t, lineNum, call.Err)
-		}
+		return call.Games, steamErr(t, lineNum, call.Err)
 	})
 }
 
@@ -202,21 +190,19 @@ func (st *scriptTester) tinyURLShorten(t testing.TB, _, args string, lineNum int
 	err := json.Unmarshal([]byte(args), &call)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.tinyURL.ShortenFunc = func(_ context.Context, link string) (string, error) {
-			assert.Equal(t, link, call.Link, "line %d", lineNum)
+	setMockFunc(st, &st.tinyURL.ShortenFunc, func(_ context.Context, link string) (string, error) {
+		assert.Equal(t, link, call.Link, "line %d", lineNum)
 
-			var err error
-			switch call.Err {
-			case "ErrServerError":
-				err = apiclient.NewStatusError("tinyurl", http.StatusInternalServerError)
-			case "":
-			default:
-				t.Fatalf("unknown error type %s: line %d", call.Err, lineNum)
-			}
-
-			return call.Short, err
+		var err error
+		switch call.Err {
+		case "ErrServerError":
+			err = apiclient.NewStatusError("tinyurl", http.StatusInternalServerError)
+		case "":
+		default:
+			t.Fatalf("unknown error type %s: line %d", call.Err, lineNum)
 		}
+
+		return call.Short, err
 	})
 }
 
@@ -238,25 +224,23 @@ func (st *scriptTester) urbanDefine(t testing.TB, _, args string, lineNum int) {
 	err := json.Unmarshal([]byte(args), &call)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.urban.DefineFunc = func(_ context.Context, s string) (string, error) {
-			assert.Equal(t, s, call.Phrase, "line %d", lineNum)
+	setMockFunc(st, &st.urban.DefineFunc, func(_ context.Context, s string) (string, error) {
+		assert.Equal(t, s, call.Phrase, "line %d", lineNum)
 
-			var err error
-			switch call.Err {
-			case "ErrNotFound":
-				err = apiclient.NewStatusError("urban", 404)
-			case "ErrServerError":
-				err = apiclient.NewStatusError("urban", 500)
-			case "ErrUnknown":
-				err = apiclient.NewStatusError("urban", 418)
-			case "":
-			default:
-				t.Fatalf("unknown error type %s: line %d", call.Err, lineNum)
-			}
-
-			return call.Def, err
+		var err error
+		switch call.Err {
+		case "ErrNotFound":
+			err = apiclient.NewStatusError("urban", 404)
+		case "ErrServerError":
+			err = apiclient.NewStatusError("urban", 500)
+		case "ErrUnknown":
+			err = apiclient.NewStatusError("urban", 418)
+		case "":
+		default:
+			t.Fatalf("unknown error type %s: line %d", call.Err, lineNum)
 		}
+
+		return call.Def, err
 	})
 }
 
@@ -271,18 +255,16 @@ func (st *scriptTester) simplePlaintext(t testing.TB, _, args string, lineNum in
 	err := json.Unmarshal([]byte(args), &call)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.simple.PlaintextFunc = func(_ context.Context, u string) (string, error) {
-			assert.Equal(t, u, call.URL, "line %d", lineNum)
+	setMockFunc(st, &st.simple.PlaintextFunc, func(_ context.Context, u string) (string, error) {
+		assert.Equal(t, u, call.URL, "line %d", lineNum)
 
-			var err error
+		var err error
 
-			if call.StatusCode == 777 {
-				err = errors.New("testing error")
-			}
-
-			return call.Body, err
+		if call.StatusCode == 777 {
+			err = errors.New("testing error")
 		}
+
+		return call.Body, err
 	})
 }
 
@@ -297,19 +279,17 @@ func (st *scriptTester) hltbSearch(t testing.TB, _, args string, lineNum int) {
 	err := json.Unmarshal([]byte(args), &call)
 	assert.NilError(t, err, "line %d", lineNum)
 
-	st.addAction(func(_ context.Context) {
-		st.hltb.SearchGameFunc = func(_ context.Context, query string) (*hltb.Game, error) {
-			assert.Equal(t, query, call.Query, "line %d", lineNum)
+	setMockFunc(st, &st.hltb.SearchGameFunc, func(_ context.Context, query string) (*hltb.Game, error) {
+		assert.Equal(t, query, call.Query, "line %d", lineNum)
 
-			var err error
+		var err error
 
-			if call.StatusCode == 777 {
-				err = errors.New("testing error")
-			} else if call.StatusCode != http.StatusOK {
-				err = apiclient.NewStatusError("hltb", call.StatusCode)
-			}
-
-			return call.Game, err
+		if call.StatusCode == 777 {
+			err = errors.New("testing error")
+		} else if call.StatusCode != http.StatusOK {
+			err = apiclient.NewStatusError("hltb", call.StatusCode)
 		}
+
+		return call.Game, err
 	})
 }

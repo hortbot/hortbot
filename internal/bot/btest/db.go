@@ -86,7 +86,7 @@ func (st *scriptTester) upsertTwitchToken(t testing.TB, _, args string, lineNum 
 
 	st.addAction(func(ctx context.Context) {
 		if tt.BotName.Valid {
-			st.idToName[tt.TwitchID] = tt.BotName.String
+			st.setIDToName(tt.TwitchID, tt.BotName.String)
 		}
 		assert.NilError(t, st.queries.SaveTwitchToken(ctx, &tt), "line %d", lineNum)
 	})

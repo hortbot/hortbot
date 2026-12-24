@@ -7,9 +7,12 @@ import (
 	"encoding/json/v2"
 	"math/rand"
 	"os"
+	"reflect"
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -98,8 +101,10 @@ type scriptTester struct {
 	stateRandSeed    int
 	stateRandSeedSet bool
 
-	counts   map[string]int
-	idToName map[int64]string
+	counts     map[string]int
+	idToNameMu sync.RWMutex
+	idToName   map[int64]string
+	mockFuncs  map[any]*atomic.Value
 
 	ctx         context.Context
 	currLine    string
@@ -125,6 +130,46 @@ func (st *scriptTester) addAction(fn func(context.Context)) {
 		number: st.currLineNum,
 		line:   st.currLine,
 		fn:     fn,
+	})
+}
+
+func (st *scriptTester) setIDToName(id int64, name string) {
+	st.idToNameMu.Lock()
+	st.idToName[id] = name
+	st.idToNameMu.Unlock()
+}
+
+func (st *scriptTester) getIDToName(id int64) string {
+	st.idToNameMu.RLock()
+	name := st.idToName[id]
+	st.idToNameMu.RUnlock()
+	return name
+}
+
+func bindMockFunc[F any](st *scriptTester, dst *F) func(F) {
+	slot, ok := st.mockFuncs[dst]
+	if !ok {
+		slot = &atomic.Value{}
+		st.mockFuncs[dst] = slot
+		dstVal := reflect.ValueOf(dst).Elem()
+		dstVal.Set(reflect.MakeFunc(dstVal.Type(), func(args []reflect.Value) []reflect.Value {
+			v := slot.Load()
+			if v == nil {
+				panic("mock method called before being configured")
+			}
+			return v.(reflect.Value).Call(args)
+		}))
+	}
+
+	return func(fn F) {
+		slot.Store(reflect.ValueOf(fn))
+	}
+}
+
+func setMockFunc[F any](st *scriptTester, dst *F, fn F) {
+	setter := bindMockFunc(st, dst)
+	st.addAction(func(_ context.Context) {
+		setter(fn)
 	})
 }
 
@@ -158,6 +203,7 @@ func (st *scriptTester) test(t testing.TB) {
 
 	st.counts = make(map[string]int)
 	st.idToName = make(map[int64]string)
+	st.mockFuncs = make(map[any]*atomic.Value)
 	st.sender = &SenderMock{
 		SendMessageFunc: func(ctx context.Context, origin, target, message string) error { return nil },
 	}
@@ -175,11 +221,11 @@ func (st *scriptTester) test(t testing.TB) {
 			}
 
 			// Backwards compat hack; make chat message API pretend to be the old API.
-			origin := st.idToName[modID]
+			origin := st.getIDToName(modID)
 			if origin == "" {
 				origin = "@" + strconv.FormatInt(modID, 10)
 			}
-			target := "#" + st.idToName[broadcasterID]
+			target := "#" + st.getIDToName(broadcasterID)
 			if target == "#" {
 				target = "@" + strconv.FormatInt(broadcasterID, 10)
 			}
